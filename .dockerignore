@@ -1,0 +1,12 @@
+**
+!requirements*.txt
+!*.py
+!*.sql
+!*.css
+!index.html
+!ops.html
+!app.js
+!ops.js
+!replay.js
+!data.js
+!deploy

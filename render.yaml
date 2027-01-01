@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: market-lab
+    runtime: docker
+    plan: free
+    healthCheckPath: /ready
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: LAB_INTERVAL
+        value: "300"

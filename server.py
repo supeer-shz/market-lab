@@ -23,10 +23,16 @@ class Command(BaseModel):
     fault: Literal["none", "duplicate", "gap"] = "none"
 
 
-def create_app(path, interval=300, source=None):
+def create_app(path, interval=300, source=None, url=None):
     if interval <= 0:
         raise ValueError("Interval must be positive")
-    store = Store(path, source)
+    if url:
+        from pgstore import PostgresStore
+        store = PostgresStore(url, source)
+    else:
+        store = Store(path, source)
+    engine = "PostgreSQL" if url else "SQLite"
+    hostname = os.getenv("RENDER_EXTERNAL_HOSTNAME") or os.getenv("LAB_HOST")
     stop = Event()
 
     def schedule():
@@ -54,17 +60,17 @@ def create_app(path, interval=300, source=None):
             stop.set()
             worker.join()
 
-    api = FastAPI(title="Market Lab", version="2.0.0", lifespan=lifespan,
-                  description="Local single-worker data pipeline · Japanese equity samples",
+    api = FastAPI(title="Market Lab", version="3.0.0", lifespan=lifespan,
+                  description="Single-worker data pipeline · Japanese equity samples",
                   redoc_url=None)
     api.state.store = store
-    api.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
+    api.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"] + ([hostname] if hostname else []))
 
     @api.middleware("http")
     async def guard(request: Request, call_next):
         if request.method == "POST":
             origin = request.headers.get("origin")
-            if ((origin and origin != str(request.base_url).rstrip("/")) or
+            if ((origin and origin not in (str(request.base_url).rstrip("/"), "https://"+hostname if hostname else None)) or
                     request.headers.get("content-type", "").split(";")[0] != "application/json"):
                 return JSONResponse({"detail": "Same-origin JSON required"}, 403)
         response = await call_next(request)
@@ -78,8 +84,15 @@ def create_app(path, interval=300, source=None):
         overdue = now > api.state.next_due + 10
         stale = not data["last_success"] or now - data["last_success"] > interval*2 + 10
         degraded = stale or overdue or any(a["resolved_by"] is None for a in data["alerts"])
-        return dict(data, interval=interval, next_due=api.state.next_due, overdue=overdue,
+        return dict(data, engine=engine, interval=interval, next_due=api.state.next_due, overdue=overdue,
                     stale=stale, health="degraded" if degraded else "ok")
+
+    @api.get("/ready", tags=["Monitoring"])
+    def ready():
+        # A drill must not trigger a container restart.
+        data = store.status()
+        return JSONResponse({"engine": engine, "ready": bool(data["version"])},
+                            200 if data["version"] else 503)
 
     @api.get("/health", tags=["Monitoring"])
     def health():
@@ -127,7 +140,7 @@ def create_app(path, interval=300, source=None):
     def page(filename: str = "index.html"):
         if filename == "ops.html":
             html = (ROOT / filename).read_text(encoding="utf8")
-            return HTMLResponse(html.replace('data-mode="replay"', 'data-mode="live"'))
+            return HTMLResponse(html.replace("FastAPI + SQLite", "FastAPI + "+engine).replace('data-mode="replay"', 'data-mode="live"'))
         if filename not in {"index.html", "app.js", "style.css", "ops.js", "ops.css", "replay.js"}:
             raise HTTPException(404)
         return FileResponse(ROOT / filename)
@@ -141,4 +154,4 @@ if source_path:
     # A failing new file must never serve a previous input's data.
     identity = str(Path(source_path).resolve()).encode("utf-8")
     database = "csv-" + hashlib.sha256(identity).hexdigest()[:24] + ".sqlite"
-app = create_app(ROOT / "var" / database, max(5, int(os.getenv("LAB_INTERVAL", "300"))), source_path)
+app = create_app(ROOT / "var" / database, max(5, int(os.getenv("LAB_INTERVAL", "300"))), source_path, os.getenv("DATABASE_URL"))

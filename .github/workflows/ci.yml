@@ -1,0 +1,33 @@
+name: Platform CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  platform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Ephemeral test configuration
+        run: echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+      - name: Build Docker image and start PostgreSQL 17
+        run: docker compose up --build --wait --wait-timeout 120
+      - name: API smoke test
+        run: python3 deploy/smoke.py
+      - name: Stop scheduler before database tests
+        run: docker compose stop app
+      - name: SQLite and PostgreSQL regression suite
+        run: |
+          docker compose run --rm --no-deps app sh -c 'TEST_DATABASE_URL="$DATABASE_URL" python -m unittest -v'
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --tail 80
+      - name: Remove disposable stack
+        if: always()
+        run: docker compose down --volumes
+
