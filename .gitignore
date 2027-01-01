@@ -4,3 +4,10 @@ __pycache__/
 *.csv
 .env*
 *.exe
+.venv/
+var/
+*.sqlite*
+*.db*
+*.log
+.wheels/
+.qa/

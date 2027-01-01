@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN" data-mode="replay">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market Lab · Operations</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="ops.css">
+</head>
+<body>
+<header><nav>
+<a class="brand" id="home" href="index.html"><i></i>Market Lab</a>
+<a id="screen" href="index.html#demo" data-t="筛选实验室 ↗|抽出画面 ↗"></a>
+<button id="lang"></button>
+<a class="git" href="https://github.com/supeer-shz/market-lab">GitHub ↗</a>
+</nav></header>
+<main>
+<div class="line title"><div><small>DATA OPERATIONS &nbsp; / &nbsp; 02</small>
+<h1 data-t="数据运行控制台|データ運用パネル"></h1></div>
+<div class="badge" id="mode"></div></div>
+<div class="flow">
+<div class="line"><strong id="health" role="status"></strong><span id="clock"></span></div>
+<div class="steps">
+<div><b>01</b><div><label data-t="行情输入|入力"></label><samp id="source"></samp></div></div>
+<div><b>02</b><div><label data-t="质量校验|品質検査"></label><samp id="validation"></samp></div></div>
+<div><b>03</b><div><label data-t="窗口计算|集計"></label><samp>MA10 / MA25</samp></div></div>
+<div><b>04</b><div><label data-t="可用快照|公開データ"></label><samp id="snapshot"></samp></div></div>
+</div>
+</div>
+<div id="metrics">
+<div><label data-t="有效记录|有効な行数"></label><b id="rows"></b></div>
+<div><label data-t="累计运行|実行回数"></label><b id="total"></b></div>
+<div><label data-t="累计失败|失敗回数"></label><b id="failed"></b></div>
+<div><label data-t="最近耗时|直近の処理時間"></label><b id="duration"></b></div>
+</div>
+<div class="controls line">
+<div><strong id="actionTitle"></strong><p id="guide"></p></div>
+<div id="actions"></div>
+</div>
+<p id="error" role="alert" hidden></p>
+<div class="columns">
+<section><div class="line"><strong data-t="任务历史|実行履歴"></strong><small>LOCAL TIME</small></div>
+<div class="scroll"><table><thead><tr>
+<th>ID</th><th data-t="开始时间|開始時刻"></th><th data-t="触发方式|起動元"></th>
+<th data-t="状态|状態"></th><th data-t="写入行数|書込行数"></th><th>ms</th>
+</tr></thead><tbody id="runs"></tbody></table></div></section>
+<section><div class="line"><strong data-t="异常监控|アラート"></strong><small id="open"></small></div>
+<div id="alerts"></div></section>
+</div>
+<div class="links" id="links"></div>
+<footer>Market Lab &nbsp; / &nbsp; FastAPI + SQLite <a href="#">↑ TOP</a></footer>
+</main>
+<script src="replay.js"></script>
+<script src="ops.js"></script>
+</body></html>

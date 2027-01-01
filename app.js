@@ -3,6 +3,9 @@ let ja = new URLSearchParams(location.search).get('lang') === 'ja'
 let symbol = 'A'
 const t = s => s.split('|')[Number(ja)]
 const cases = [
+ ['数据运行与异常恢复|データ運用と障害復旧','FastAPI · SQLite · Python','server.py / store.py / test_server.py',
+ '本地 API 按固定间隔载入 3 组日线，检查重复、缺行和取值范围。只有整个批次通过校验，才会在同一事务中替换快照并关闭告警。|ローカル API が 3 銘柄の日足を定期的に取り込み、重複・欠損・値域を検査します。全件が合格した場合のみ、同一トランザクションでデータを入れ替え、アラートを閉じます。',
+ '打开数据控制台，观察重复记录如何触发告警。公开版展示三次本地运行记录，下载代码后可实际触发任务。|運用パネルで重複検出時の動作を確認できます。公開版は 3 回の実行記録を再生し、ローカル版では実際にジョブを実行できます。'],
  ['JPX 名单匹配|JPX の銘柄リスト照合','Requests · pandas · lxml','dataCollectionAll.py',
  '两份表的代码列分别叫「コード」和「銘柄コード」。先限定三个市场的日本国内股票，再按代码逐行比对，只保留貸借銘柄，最后补充网页字段并生成 Excel。|2 つの表でキーの列名が「コード」と「銘柄コード」に分かれていました。国内株を 3 市場に絞り、コードを 1 件ずつ照合して貸借銘柄だけを残し、Web の情報を加えて Excel に出力しました。',
  '原版双层循环会重复扫描名单。数据量增加时，可先对代码做类型统一和去重，再用集合查询。|元の二重ループでは同じ一覧を繰り返し走査します。件数が増えたら型を揃え、重複を除いた集合で照合できます。'],
@@ -53,6 +56,16 @@ function plot(rows){
  $('plot').innerHTML='<g font-size="15" fill="#61776e">'+svg+'</g>'
 }
 function render(){
+ const url='ops.html'+(ja?'?lang=ja':'')
+ $('opsLink').href=url
+ $('opsNav').href=url
+ if(typeof batchVersion!=='undefined'){
+  $('source').textContent=(csvMode?'CSV':t('模拟数据|架空データ'))+' · #'+(batchVersion??'—')
+  if(!bars.length){
+   $('demo').innerHTML='<a href="'+url+'">'+t('暂无有效数据，前往控制台检查告警 ↗|有効なデータがありません。運用パネルへ ↗')+'</a>'
+   return
+  }
+ }
  const day=+$('day').value, limit=+$('limit').value
  const rows=bars.filter(r=>r.symbol===symbol && r.day<=day), r=rows.at(-1)
  const unit=t(' 亿日元| 億円')
@@ -71,6 +84,7 @@ function render(){
  plot(rows)
 }
 function translate(){
+ if(!bars.length && !document.getElementById('tabs')){location.search=ja?'?lang=ja':'';return}
  document.documentElement.lang=ja?'ja':'zh-CN'
  $('lang').textContent=ja?'中文':'日本語'
  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t))
