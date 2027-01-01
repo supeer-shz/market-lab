@@ -3,6 +3,7 @@ services:
     name: market-lab
     runtime: docker
     plan: free
+    region: singapore
     healthCheckPath: /ready
     autoDeployTrigger: checksPass
     envVars:

@@ -26,7 +26,7 @@ function translate(){
   $('lang').textContent = ja ? '中文' : '日本語'
   $('home').href = 'index.html'+(ja ? '?lang=ja' : '')
   $('screen').href = $('home').href+'#demo'
-  $('mode').textContent = browser ? t('浏览器 PostgreSQL|ブラウザ内 PostgreSQL') : api ? 'FastAPI' : t('历史回放 · 非实时|記録再生 · 非リアルタイム')
+  $('mode').textContent = browser ? t('浏览器 PostgreSQL|ブラウザ内 PostgreSQL') : api ? (location.hostname.endsWith('.onrender.com') ? 'Render · FastAPI' : 'FastAPI') : t('历史回放 · 非实时|記録再生 · 非リアルタイム')
   $('actionTitle').textContent = live ? t('运行任务|ジョブ実行') : t('故障与恢复回放|障害と復旧の記録')
   $('links').innerHTML = api
     ? '<a href="/api/screen?day=80&limit=5">GET /api/screen ↗</a><a href="/health">/health ↗</a><a href="/metrics">/metrics ↗</a><a href="/docs">Swagger UI ↗</a>'
@@ -93,6 +93,9 @@ function draw(){
          '批次 #002 写入 0 行。筛选仍使用 #001 的 240 行。|#002 の書込は 0 行。#001 の 240 行を保持しています。',
          '批次 #003 恢复成功。历史失败仍可追溯。|#003 で復旧しました。失敗履歴は残ります。'][step])
   if (browser) $('guide').textContent=t('本页独立运行，每 60 秒自动执行。刷新会重置记录。|このページで 60 秒ごとに実行します。再読み込みで履歴が消えます。')
+  if (api && location.hostname.endsWith('.onrender.com')) {
+    $('guide').textContent=t('共享演示环境。故障仅影响当前批次，正常运行可关闭告警。|共有デモです。障害は今回の入力だけに適用され、正常実行で復旧します。')
+  }
   const actions = live ? [['duplicate','注入重复|重複を挿入'],['gap','模拟缺行|欠損を挿入'],['none','运行正常批次|正常実行']]
     : [step>0 && ['prev','上一步|戻る'],['next',['查看故障 →|障害を見る →','查看恢复 →|復旧を見る →','重新回放 ↺|最初に戻る ↺'][step]]]
   const html = actions.filter(Boolean).map(([id,label])=>'<button data-action="'+id+'">'+t(label)+'</button>').join('')
@@ -132,6 +135,11 @@ async function load(fault){
       $('error').textContent=t('数据库初始化或执行失败，已切换至历史回放。|データベースエラーのため記録再生に切り替えました。')
       return
     }
+    if (e.message === '429') {
+      $('error').hidden=false
+      $('error').textContent=t('演示操作频繁，请一分钟后再试。|操作回数が上限に達しました。1 分後に再試行してください。')
+      return
+    }
     disconnected = e.message !== '409'
     $('error').hidden = false
     $('error').textContent = disconnected ? t('请求失败，正在重连。|通信に失敗しました。再接続中です。') : t('任务正在执行，请稍后重试。|実行中です。しばらくお待ちください。')
@@ -150,4 +158,4 @@ $('actions').onclick = e => {
 }
 translate()
 load()
-if (live) setInterval(()=>{if(live)load()},3000)
+if (live) setInterval(()=>{if(live && !document.hidden)load()},api?10000:3000)

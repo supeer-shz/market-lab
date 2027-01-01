@@ -1,11 +1,12 @@
-"""Market Lab local API. Run a single worker bound to loopback."""
+"""Market Lab API. Run one worker per deployment."""
 import hashlib
 import json
 import logging
 import os
 import time
+from collections import deque
 from contextlib import asynccontextmanager
-from threading import Event, Thread
+from threading import Event, Lock, Thread
 from typing import Literal
 from pathlib import Path
 
@@ -34,6 +35,10 @@ def create_app(path, interval=300, source=None, url=None):
     engine = "PostgreSQL" if url else "SQLite"
     hostname = os.getenv("RENDER_EXTERNAL_HOSTNAME") or os.getenv("LAB_HOST")
     stop = Event()
+    public = bool(hostname)
+    recent_writes = deque()
+    rate_lock = Lock()
+    readiness = {"checked": 0.0, "version": None}
 
     def schedule():
         while not stop.wait(interval):
@@ -49,7 +54,9 @@ def create_app(path, interval=300, source=None, url=None):
     @asynccontextmanager
     async def lifespan(app):
         store.initialize()
-        store.run("startup")
+        first = store.run("startup")
+        if first["state"] == "success":
+            readiness.update(checked=time.monotonic(), version=first["id"])
         stop.clear()
         app.state.next_due = time.time() + interval
         worker = Thread(target=schedule, daemon=True)
@@ -90,9 +97,12 @@ def create_app(path, interval=300, source=None, url=None):
     @api.get("/ready", tags=["Monitoring"])
     def ready():
         # A drill must not trigger a container restart.
-        data = store.status()
-        return JSONResponse({"engine": engine, "ready": bool(data["version"])},
-                            200 if data["version"] else 503)
+        # Cache successful probes briefly to avoid a database connection per platform ping.
+        now = time.monotonic()
+        if not public or not readiness["version"] or now - readiness["checked"] >= 30:
+            readiness.update(checked=now, version=store.status()["version"])
+        available = bool(readiness["version"])
+        return JSONResponse({"engine": engine, "ready": available}, 200 if available else 503)
 
     @api.get("/health", tags=["Monitoring"])
     def health():
@@ -113,6 +123,15 @@ def create_app(path, interval=300, source=None, url=None):
     @api.post("/api/runs", tags=["Pipeline"], responses={409: {"description": "Already running"}})
     def run(command: Command):
         """Execute a batch synchronously. Check state for the batch outcome."""
+        # Bound the total write rate on the shared public demo, independent of client IP.
+        if public:
+            with rate_lock:
+                now = time.monotonic()
+                while recent_writes and now - recent_writes[0] >= 60:
+                    recent_writes.popleft()
+                if len(recent_writes) >= 20:
+                    raise HTTPException(429, "Demo write limit", headers={"Retry-After": "60"})
+                recent_writes.append(now)
         try:
             return store.run("manual" if command.fault == "none" else "drill", command.fault)
         except Busy:
@@ -154,4 +173,6 @@ if source_path:
     # A failing new file must never serve a previous input's data.
     identity = str(Path(source_path).resolve()).encode("utf-8")
     database = "csv-" + hashlib.sha256(identity).hexdigest()[:24] + ".sqlite"
+if os.getenv("RENDER_EXTERNAL_HOSTNAME") and (not os.getenv("DATABASE_URL") or source_path):
+    raise RuntimeError("Render requires PostgreSQL and synthetic data")
 app = create_app(ROOT / "var" / database, max(5, int(os.getenv("LAB_INTERVAL", "300"))), source_path, os.getenv("DATABASE_URL"))

@@ -1,4 +1,5 @@
 import csv
+from unittest.mock import patch
 import json
 import tempfile
 import time
@@ -26,6 +27,19 @@ class PlatformTests(unittest.TestCase):
 
     def run_batch(self, fault="none"):
         return self.c.post("/api/runs", json={"fault": fault}).json()
+
+    def test_cloud_guard(self):
+        with patch.dict("os.environ", {"RENDER_EXTERNAL_HOSTNAME": "demo.onrender.com"}):
+            public = create_app(self.path.with_name("public.db"))
+        with TestClient(public, base_url="https://demo.onrender.com") as client:
+            self.assertEqual(client.get("/ready").status_code, 200)
+            for _ in range(20):
+                response = client.post("/api/runs", json={"fault": "gap"},
+                                       headers={"origin": "https://demo.onrender.com"})
+                self.assertEqual(response.status_code, 200)
+            self.assertEqual(client.post("/api/runs", json={}).status_code, 429)
+            self.assertEqual(client.get("/health").status_code, 503)
+            self.assertEqual(client.get("/ready").status_code, 200)
 
     def test_threshold(self):
         for limit, expected in [(10, "A"), (5, "AB"), (19, "")]:
