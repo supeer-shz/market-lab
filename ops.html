@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23006653'/%3E%3Cpath stroke='white' stroke-width='4' d='M8 24V16M16 24V10M24 24V6'/%3E%3C/svg%3E">
 <title>Market Lab · Operations</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="ops.css">
@@ -15,7 +16,7 @@
 <a class="git" href="https://github.com/supeer-shz/market-lab">GitHub ↗</a>
 </nav></header>
 <main>
-<div class="line title"><div><small>DATA OPERATIONS &nbsp; / &nbsp; 02</small>
+<div class="line title"><div><small>DATA OPERATIONS &nbsp; / &nbsp; 03</small>
 <h1 data-t="数据运行控制台|データ運用パネル"></h1></div>
 <div class="badge" id="mode"></div></div>
 <div class="flow">
@@ -48,6 +49,10 @@
 <div id="alerts"></div></section>
 </div>
 <div class="links" id="links"></div>
+<dialog id="inspect">
+<div class="line"><strong id="inspectTitle"></strong><button id="dismiss" data-t="关闭 ×|閉じる ×"></button></div>
+<iframe id="viewer" title="Market Lab"></iframe><pre id="json"></pre>
+</dialog>
 <footer>Market Lab &nbsp; / &nbsp; FastAPI + SQLite <a href="#">↑ TOP</a></footer>
 </main>
 <script src="replay.js"></script>

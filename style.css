@@ -7,3 +7,6 @@ section{scroll-margin:25px}#demo,#work{border-top:1px solid #d4ded7;padding:38px
 @media(max-width:850px){.panel{grid-template-columns:1fr}aside{border:0;border-top:1px solid #dce5df}nav{gap:14px}.hero{grid-template-columns:1fr;padding:44px 0 24px}figure{max-width:470px;width:100%;margin:auto}.hero p{max-width:none}h1{font-size:clamp(48px,14vw,85px)}}
 @media(max-width:610px){nav>a[data-t],summary span{display:none}nav{height:62px}.git,#save{padding:8px;font-size:12px}.brand{font-size:17px}article,aside{padding:18px 14px}h2,.hero h2{font-size:21px}.more{margin-left:12px;font-size:14px}.cta{padding:13px 15px;gap:10px}em{font-size:11px}#tabs button{padding:8px}.legend{gap:4px}.legend b{font-size:19px}summary{gap:12px}summary strong{font-size:16px}figcaption{font-size:8px}#demo>.line{flex-wrap:wrap;gap:10px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.embedded header,.embedded .hero,.embedded #work,.embedded footer{display:none}
+.embedded #demo{padding:18px 0;border:none}
+.embedded main{width:95%}

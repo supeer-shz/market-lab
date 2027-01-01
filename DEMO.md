@@ -1,4 +1,15 @@
-# 三分钟演示 / 3 分デモ
+# Market Lab 3.0 · 现场操作
+
+**[中文入口](https://supeer-shz.github.io/market-lab/ops.html) · [日本語](https://supeer-shz.github.io/market-lab/ops.html?lang=ja)**
+
+1. 提前打开标签页，等待 PostgreSQL #001 和 240 行。前端在当前标签页中执行 SQL，每 60 秒触发一次，刷新即可重置。后台标签页的计时可能被浏览器延迟。
+2. 连续点“注入重复”和“模拟缺行”。指出 2 个告警和未变的快照，打开筛选实验室，切到 B，把门槛从 10 调到 5，说明失败批次未影响查询。
+3. 关闭弹窗，点“运行正常批次”。展示两个告警归零、快照更新、历史失败仍保留。
+4. 点 Docker CI，展示 GitHub 实际执行的容器构建、PostgreSQL 17 和 API 测试。浏览器使用 PGlite，同一份 SQL 也在服务器版测试。不要将 Pages 描述成常驻的 FastAPI 服务器。
+
+公開デモでは各ブラウザで独立して PostgreSQL を動かします。Docker 版は FastAPI と PostgreSQL 17 を組み合わせています。同じ SQL で結果を再現できるようにしています。
+
+## 本地 FastAPI 版 / ローカル実演
 
 面试前双击 start.cmd。看到“本地 API”后再开始。无 Python 环境时打开 ops.html 展示录制回放。故障可能在下一次定时成功时自动恢复，先留意右上角的下次运行时间。
 

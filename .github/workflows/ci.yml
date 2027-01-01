@@ -30,4 +30,35 @@ jobs:
       - name: Remove disposable stack
         if: always()
         run: docker compose down --volumes
-
+  pages:
+    needs: platform
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.release.outputs.page_url }}
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Bundle pinned PGlite and static assets
+        run: python3 deploy/pages.py
+      - name: Test PostgreSQL in the published browser bundle
+        run: |
+          python3 -m http.server 8099 --bind 127.0.0.1 --directory _site &
+          python3 -m pip install --target .ci-deps selenium==4.35.0
+          PYTHONPATH=.ci-deps python3 deploy/browser_test.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - name: Release tested site
+        id: release
+        uses: actions/deploy-pages@v4

@@ -1,12 +1,43 @@
-# Market Lab · 2.0
+# Market Lab · 3.0
+
+[![Platform CI](https://github.com/supeer-shz/market-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/supeer-shz/market-lab/actions/workflows/ci.yml)
 
 [中文控制台](https://supeer-shz.github.io/market-lab/ops.html) · [日本語パネル](https://supeer-shz.github.io/market-lab/ops.html?lang=ja) · [交互筛选](https://supeer-shz.github.io/market-lab/) · [面试演示 / デモ手順](DEMO.md)
 
-面向日本股票日线数据的本地批处理平台。原始个人工具使用 pandas、Tkinter 和 Excel。本版借助 Codex 将均线规则迁移到 SQLite，增加 FastAPI、调度、质量检查、批次追踪及中日双语控制台。默认数据是确定性模拟样本。无交易功能。
+从个人日股数据处理脚本演进而来的可交互作品集。原版用 pandas、Tkinter 和 Excel，本版借助 Codex 迁移计算逻辑并增加 API、故障演练和自动测试。全部公开样本由固定随机种子生成，不连接交易所。
 
-公開版はローカルで記録した障害と復旧の 3 ステップを再生します。実際に処理を動かす場合は Python 3.11 を用意し、Windows で start.cmd を実行してください。ブラウザで「日本語」を選択できます。
+**日本語**　[運用パネル](https://supeer-shz.github.io/market-lab/ops.html?lang=ja) で「重複を挿入」→「欠損を挿入」→「正常実行」をお試しください。ブラウザ内の PostgreSQL が SQL を実行します。タブを更新すると初期状態に戻ります。サーバー版では Docker Compose で FastAPI と PostgreSQL 17 を起動します。
 
-**GitHub Pages 是静态演示。** 在线控制台回放 [replay.py](replay.py) 用临时库实际执行的三次任务。运行按钮、定时刷新、数据库、API 和告警监控仅在本地服务启动期间工作。
+| 运行方式 | 数据与调度 | 使用场景 |
+|---|---|---|
+| [GitHub Pages](https://supeer-shz.github.io/market-lab/ops.html) | PGlite 在浏览器执行 PostgreSQL，页面打开时每 60 秒尝试运行，刷新后重置 | 无需安装，访客相互隔离 |
+| Docker Compose | FastAPI 与 PostgreSQL 17，持久卷，默认 300 秒 | 查看 API、事务、并发和持久化 |
+| Windows start.cmd | FastAPI 与本地 SQLite，默认 300 秒 | 无 Docker 的电脑 |
+| [录制回放](https://supeer-shz.github.io/market-lab/ops.html?replay=1) | 三次历史记录 | 浏览器无法加载 WebAssembly 时备用 |
+
+线上控制台和容器复用 [postgres.sql](postgres.sql) 及 [screen.sql](screen.sql)。前端从模拟日线中只取代码、序号、收盘、成交量，重新计算所有窗口。网页没有云数据库连接串，不会调用后台 FastAPI。点击控制台右上角的筛选实验室查询当前内存快照。首页单独使用预计算样本。
+
+## Docker 与 PostgreSQL
+
+安装 Docker Compose v2，在仓库根目录新建未跟踪的 .env，设置 POSTGRES_PASSWORD 为随机长字符串，建议只用字母数字。下面的命令仅在文件不存在时生成新配置。
+
+~~~sh
+python -c "import secrets; open('.env','x').write('POSTGRES_PASSWORD='+secrets.token_hex(24))"
+docker compose up --build --wait
+~~~
+
+访问 [控制台](http://127.0.0.1:8000/ops.html) 和 [Swagger](http://127.0.0.1:8000/docs)。docker compose down 停止服务并保留数据卷。数据库端口不对外开放。应用只映射本机 8000 端口。
+
+### 实现要点
+
+- 单次函数调用获得事务级 advisory lock。并发写入返回 409。临时表使用复合主键，检查完整性、价格和成交量。内部异常回滚快照替换，外层事务提交失败记录和告警。
+- /ready 表示已有可查快照，/health 表示最近任务和调度是否正常。数据质量异常时仍可读上一版，避免健康检查反复重启容器。
+- [GitHub Actions](.github/workflows/ci.yml) 启动临时 PostgreSQL 和 API，做 HTTP 冒烟测试后停止调度器，在一次性数据库中测试锁冲突、中途写入失败、恢复和 SQL 结果一致性。主分支通过后再用 Chrome 验证网页并发布 Pages。切勿将 TEST_DATABASE_URL 指向正式库，测试会修改表约束。
+- Pages 构建使用校验 SHA-512 的 @electric-sql/pglite 0.6.4，随站点提供 [Apache 2.0 许可](https://supeer-shz.github.io/market-lab/pg/LICENSE)。本地可执行 python deploy/pages.py 后用 python -m http.server -d _site 预览。
+
+### 可选的服务器托管
+
+[Render Blueprint](render.yaml) 使用免费 Web 实例，需要在托管平台提供专用 PostgreSQL 数据库的 DATABASE_URL（启用 TLS）。不要将连接串提交到仓库。首次启动会在专用库创建 market_lab 模式。免费实例可能休眠，休眠期间不会定时执行。该配置仅用于模拟数据，所有访客共享批次，未启用身份验证。公开面试优先使用独立的浏览器版本。
 
 <a id="quickstart"></a>
 ## 快速启动
@@ -68,6 +99,6 @@ UTF-8 表头为 symbol,day,close,volume。代码用 A、B、C，交易日序号�
 
 ## 验证与范围
 
-17 项 unittest 涵盖窗口、缺行、回放、故障去重、并发拒绝、真实定时触发及写入中途回滚等。测试主动制造故障，日志中的 test 异常是回滚用例的一部分。静态样本用 python pipeline.py 重建，故障回放用 python replay.py 更新，运行时间和耗时会变化。
+17 项默认 unittest 和 4 项 PostgreSQL 集成测试 涵盖窗口、缺行、回放、故障去重、并发拒绝、真实定时触发及写入中途回滚等。测试主动制造故障，日志中的 test 异常是回滚用例的一部分。静态样本用 python pipeline.py 重建，故障回放用 python replay.py 更新，运行时间和耗时会变化。
 
-本地单进程演示，使用单个 worker。数据库保存在 var/，未配置用户认证、跨主机调度、外部告警推送或历史清理。请仅绑定回环地址。个人原始工作簿、运行库和第三方仓库均不在发布范围内。
+SQLite 版本为本地单进程演示，使用单个 worker。SQLite 数据库保存在 var/，未配置用户认证、跨主机调度、外部告警推送或历史清理。请仅绑定回环地址。个人原始工作簿、运行库和第三方仓库均不在发布范围内。

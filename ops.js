@@ -1,5 +1,8 @@
 const $ = id => document.getElementById(id)
-const live = document.documentElement.dataset.mode === 'live'
+const api = document.documentElement.dataset.mode === 'live'
+let browser = document.documentElement.dataset.mode === 'browser' && !location.search.includes('replay=1')
+let live = api || browser, pg
+const repo = 'https://github.com/supeer-shz/market-lab'
 let ja = new URLSearchParams(location.search).get('lang') === 'ja'
 const t = pair => pair.split('|')[Number(ja)]
 let step = 0, state = null, pending = false, disconnected = false
@@ -23,12 +26,37 @@ function translate(){
   $('lang').textContent = ja ? '中文' : '日本語'
   $('home').href = 'index.html'+(ja ? '?lang=ja' : '')
   $('screen').href = $('home').href+'#demo'
-  $('mode').textContent = live ? t('本地 API|ローカル API') : t('历史回放 · 非实时|記録再生 · 非リアルタイム')
+  $('mode').textContent = browser ? t('浏览器 PostgreSQL|ブラウザ内 PostgreSQL') : api ? 'FastAPI' : t('历史回放 · 非实时|記録再生 · 非リアルタイム')
   $('actionTitle').textContent = live ? t('运行任务|ジョブ実行') : t('故障与恢复回放|障害と復旧の記録')
-  $('links').innerHTML = live
+  $('links').innerHTML = api
     ? '<a href="/api/screen?day=80&limit=5">GET /api/screen ↗</a><a href="/health">/health ↗</a><a href="/metrics">/metrics ↗</a><a href="/docs">Swagger UI ↗</a>'
     : '<a href="https://github.com/supeer-shz/market-lab#quickstart">'+t('启动本地 FastAPI ↗|ローカルで起動 ↗')+'</a><a href="https://github.com/supeer-shz/market-lab/blob/main/store.py">SQLite ↗</a>'
+  if (browser) {
+    $('links').innerHTML = '<button id="seeRows">'+t('查询 D80 数据|D80 を照会')+'</button><button id="seeState">'+t('查看运行数据|状態を表示')+'</button><a href="'+repo+'/actions/workflows/ci.yml">Docker CI ↗</a><a href="'+repo+'/blob/main/postgres.sql">SQL ↗</a>'
+    $('seeRows').onclick = () => inspect('D80',window.marketSnapshot?.rows.filter(r=>r.day===80))
+    $('seeState').onclick = () => inspect('PostgreSQL',state)
+    if(!state) {
+      $('health').textContent=t('正在初始化 PostgreSQL…|PostgreSQL を準備中…')
+      $('guide').textContent=t('首次打开需要下载数据库引擎，请稍候。|初回はデータベースを読み込みます。')
+    }
+  }
   draw()
+}
+function inspect(title, data) {
+  if (!state) return
+  $('inspectTitle').textContent=title
+  $('viewer').hidden=!!data
+  $('json').hidden=!data
+  if (data) $('json').textContent=JSON.stringify(data,null,2)
+  else $('viewer').src='index.html?snapshot=1'+(ja?'&lang=ja':'')+'#demo'
+  $('inspect').showModal()
+}
+$('dismiss').onclick=()=>$('inspect').close()
+$('screen').onclick=e=>{
+  if (browser && state) {
+    e.preventDefault()
+    inspect(t('筛选实验室|抽出画面'))
+  }
 }
 function draw(){
   if (!state) return
@@ -41,7 +69,7 @@ function draw(){
     : t('录制于 |記録日 ')+new Date(last.started*1000).toLocaleDateString(ja?'ja-JP':'zh-CN')+' · '+(step+1)+' / 3'
   $('source').textContent = s.source === 'csv' ? 'CSV' : t('模拟 · 3 × 80|架空 · 3 × 80')
   $('validation').textContent = last.error || (last.state==='running' ? '…' : 'PASS')
-  $('snapshot').textContent = 'SQLite '+version(s.version)
+  $('snapshot').textContent = (s.engine || 'SQLite')+' '+version(s.version)
   $('rows').textContent = s.records
   $('total').textContent = s.total
   $('failed').textContent = s.failures
@@ -64,6 +92,7 @@ function draw(){
     : t(['本地程序的实测记录。下一步查看重复数据如何触发告警。|ローカルの実行記録です。次に重複データの検出を確認します。',
          '批次 #002 写入 0 行。筛选仍使用 #001 的 240 行。|#002 の書込は 0 行。#001 の 240 行を保持しています。',
          '批次 #003 恢复成功。历史失败仍可追溯。|#003 で復旧しました。失敗履歴は残ります。'][step])
+  if (browser) $('guide').textContent=t('本页独立运行，每 60 秒自动执行。刷新会重置记录。|このページで 60 秒ごとに実行します。再読み込みで履歴が消えます。')
   const actions = live ? [['duplicate','注入重复|重複を挿入'],['gap','模拟缺行|欠損を挿入'],['none','运行正常批次|正常実行']]
     : [step>0 && ['prev','上一步|戻る'],['next',['查看故障 →|障害を見る →','查看恢复 →|復旧を見る →','重新回放 ↺|最初に戻る ↺'][step]]]
   const html = actions.filter(Boolean).map(([id,label])=>'<button data-action="'+id+'">'+t(label)+'</button>').join('')
@@ -74,6 +103,15 @@ async function load(fault){
   if (pending) return
   pending = true
   try {
+    if (browser) {
+      if (!pg) {
+        pg=await import('./browser.js')
+        state=await pg.start(bars)
+      } else if (fault || Date.now()/1000 >= state.next_due) {
+        state=await pg.run(fault || 'timer')
+      }
+      return
+    }
     if (fault) {
       for(const b of $('actions').children) b.disabled = true
       const response = await fetch('/api/runs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fault}),signal:AbortSignal.timeout(15000)})
@@ -85,6 +123,15 @@ async function load(fault){
     disconnected = false
     $('error').hidden = true
   } catch(e) {
+    if (browser) {
+      console.error(e)
+      live=browser=false
+      state=frames[0]
+      translate()
+      $('error').hidden=false
+      $('error').textContent=t('数据库初始化或执行失败，已切换至历史回放。|データベースエラーのため記録再生に切り替えました。')
+      return
+    }
     disconnected = e.message !== '409'
     $('error').hidden = false
     $('error').textContent = disconnected ? t('请求失败，正在重连。|通信に失敗しました。再接続中です。') : t('任务正在执行，请稍后重试。|実行中です。しばらくお待ちください。')
@@ -103,4 +150,4 @@ $('actions').onclick = e => {
 }
 translate()
 load()
-if (live) setInterval(()=>load(),3000)
+if (live) setInterval(()=>{if(live)load()},3000)

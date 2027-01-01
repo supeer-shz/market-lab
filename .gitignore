@@ -11,3 +11,5 @@ var/
 *.log
 .wheels/
 .qa/
+_site/
+pglite.tgz
