@@ -14,7 +14,7 @@ const t = s => s.split('|')[Number(ja)]
 const cases = [
  ['数据运行与异常恢复|データ運用と障害復旧','Docker · PostgreSQL · FastAPI','server.py / store.py / test_server.py',
  '本地 API 按固定间隔载入 3 组日线，检查重复、缺行和取值范围。只有整个批次通过校验，才会在同一事务中替换快照并关闭告警。|ローカル API が 3 銘柄の日足を定期的に取り込み、重複・欠損・値域を検査します。全件が合格した場合のみ、同一トランザクションでデータを入れ替え、アラートを閉じます。',
- '打开数据控制台，观察重复记录如何触发告警。在线版使用浏览器内的 PostgreSQL 执行任务，Docker 版通过 FastAPI 连接 PostgreSQL 17。|運用パネルで重複検出時の動作を確認できます。公開版はブラウザ内の PostgreSQL で実行し、Docker 版は FastAPI から PostgreSQL 17 に接続します。'],
+ '打开数据控制台，观察重复记录如何触发告警。云端版通过 Render 上的 FastAPI 连接 Neon PostgreSQL 17，浏览器版可独立运行。|運用パネルで重複検出時の動作を確認できます。クラウド版では Render 上の FastAPI から Neon の PostgreSQL 17 に接続します。ブラウザ版は独立して動作します。'],
  ['JPX 名单匹配|JPX の銘柄リスト照合','Requests · pandas · lxml','dataCollectionAll.py',
  '两份表的代码列分别叫「コード」和「銘柄コード」。先限定三个市场的日本国内股票，再按代码逐行比对，只保留貸借銘柄，最后补充网页字段并生成 Excel。|2 つの表でキーの列名が「コード」と「銘柄コード」に分かれていました。国内株を 3 市場に絞り、コードを 1 件ずつ照合して貸借銘柄だけを残し、Web の情報を加えて Excel に出力しました。',
  '原版双层循环会重复扫描名单。数据量增加时，可先对代码做类型统一和去重，再用集合查询。|元の二重ループでは同じ一覧を繰り返し走査します。件数が増えたら型を揃え、重複を除いた集合で照合できます。'],
@@ -66,7 +66,7 @@ function plot(rows){
 }
 function render(){
  const url='ops.html'+(ja?'?lang=ja':'')
- $('opsLink').href=url
+ $('opsLink').href=location.hostname==='supeer-shz.github.io' ? 'https://market-lab-vkk9.onrender.com/'+url : url
  $('opsNav').href=url
  if(typeof batchVersion!=='undefined'){
   $('source').textContent=(csvMode?'CSV':t('模拟数据|架空データ'))+' · #'+(batchVersion??'—')

@@ -1,5 +1,20 @@
 # Market Lab 3.0 · 现场操作
 
+## 云端主线 / クラウド実演
+
+**[日本語](https://market-lab-vkk9.onrender.com/ops.html?lang=ja) · [中文](https://market-lab-vkk9.onrender.com/ops.html) · [接口文档](https://market-lab-vkk9.onrender.com/docs)**
+
+提前两分钟打开页面，确认右上角为 Render · FastAPI。使用共享模拟数据库，当前编号随服务启动、访客操作和定时任务变化。查看下次调度时间，避免在演练过程中被正常批次自动恢复。
+
+1. 记下快照编号。点「重複を挿入」，说明主键冲突，0 行写入，快照编号不变。
+2. 打开「抽出画面」，切换 B，把下限调到 5。说明当前查询来自上一次有效的 Neon 快照。
+3. 返回控制台，点「正常実行」。刷新，确认失败记录仍在，告警关闭。打开 /docs，使用 GET /api/screen 对比不同门槛。
+4. 不便影响其他访问者时，改用独立的浏览器版。面试结束前运行一次正常批次。
+
+この画面から Render 上の FastAPI にリクエストを送り、Neon の PostgreSQL でデータを検証・集計します。異常があっても直前の正常なデータを参照できます。復旧後も障害履歴は残るので、いつ何が起きたかを追跡できます。
+
+## 隔离演示 / ブラウザ版
+
 **[中文入口](https://supeer-shz.github.io/market-lab/ops.html) · [日本語](https://supeer-shz.github.io/market-lab/ops.html?lang=ja)**
 
 1. 提前打开标签页，等待 PostgreSQL #001 和 240 行。前端在当前标签页中执行 SQL，每 60 秒触发一次，刷新即可重置。后台标签页的计时可能被浏览器延迟。
@@ -7,11 +22,11 @@
 3. 关闭弹窗，点“运行正常批次”。展示两个告警归零、快照更新、历史失败仍保留。
 4. 点 Docker CI，展示 GitHub 实际执行的容器构建、PostgreSQL 17 和 API 测试。浏览器使用 PGlite，同一份 SQL 也在服务器版测试。不要将 Pages 描述成常驻的 FastAPI 服务器。
 
-公開デモでは各ブラウザで独立して PostgreSQL を動かします。Docker 版は FastAPI と PostgreSQL 17 を組み合わせています。同じ SQL で結果を再現できるようにしています。
+ブラウザ版では各ブラウザで独立して PostgreSQL を動かします。Docker 版は FastAPI と PostgreSQL 17 を組み合わせています。同じ SQL で結果を再現できるようにしています。
 
 ## 本地 FastAPI 版 / ローカル実演
 
-面试前双击 start.cmd。看到“本地 API”后再开始。无 Python 环境时打开 ops.html 展示录制回放。故障可能在下一次定时成功时自动恢复，先留意右上角的下次运行时间。
+面试前双击 start.cmd。看到“FastAPI”后再开始。无 Python 环境时打开 ops.html 展示录制回放。故障可能在下一次定时成功时自动恢复，先留意右上角的下次运行时间。
 
 ## 1 · 介绍业务
 

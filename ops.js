@@ -33,6 +33,7 @@ function translate(){
     : '<a href="https://github.com/supeer-shz/market-lab#quickstart">'+t('启动本地 FastAPI ↗|ローカルで起動 ↗')+'</a><a href="https://github.com/supeer-shz/market-lab/blob/main/store.py">SQLite ↗</a>'
   if (browser) {
     $('links').innerHTML = '<button id="seeRows">'+t('查询 D80 数据|D80 を照会')+'</button><button id="seeState">'+t('查看运行数据|状態を表示')+'</button><a href="'+repo+'/actions/workflows/ci.yml">Docker CI ↗</a><a href="'+repo+'/blob/main/postgres.sql">SQL ↗</a>'
+    $('links').insertAdjacentHTML('afterbegin','<a href="https://market-lab-vkk9.onrender.com/ops.html'+(ja?'?lang=ja':'')+'">'+t('云端 API 演示 ↗|クラウド版 ↗')+'</a>')
     $('seeRows').onclick = () => inspect('D80',window.marketSnapshot?.rows.filter(r=>r.day===80))
     $('seeState').onclick = () => inspect('PostgreSQL',state)
     if(!state) {
